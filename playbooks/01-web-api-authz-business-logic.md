@@ -17,7 +17,7 @@ OTP/SMS/WhatsApp login flows frequently break when identity generation, rate lim
 - **Enumeration oracles:** Compare error envelopes across `/auth/methods`, `/login`, `/otp/send`, and `/password/reset` for registered vs. non-existent synthetic identifiers.
 
 ### Defensive Remediation
-- Generate OTPs exclusively on the server using a CSPRNG (`secrets.randbelow`), store only a salted hash with short TTL (≤ 5 min) and strict max attempts (3–5), and bind the challenge record to the normalized identifier (`phone`/`email`).
+- Generate OTPs exclusively on the server using a CSPRNG (`secrets.randbelow`), store only a salted hash with short TTL (≤ 5 min) and strict max attempts (3–5), and bind the challenge record to the normalized identifier (`phone`/`email`). See [`labs/05-server-otp-and-signed-tokens/`](../labs/05-server-otp-and-signed-tokens/).
 - Never issue account-scoped tokens before verification completes. If a pre-auth token is needed, scope it explicitly (`aud: "pre_auth"`, 2-minute TTL) so business endpoints reject it.
 - Enforce OTP send cooldowns atomically (e.g., Redis `SET key 1 NX EX 60` or Postgres `INSERT ... ON CONFLICT` / `SELECT ... FOR UPDATE`). See [`labs/02-otp-rate-limit-race-condition/`](../labs/02-otp-rate-limit-race-condition/).
 
@@ -46,8 +46,8 @@ OTP/SMS/WhatsApp login flows frequently break when identity generation, rate lim
 - **Credentialed CORS reflection:** Send `Origin: https://evil.example`, `Origin: null`, and `Origin: https://target.com.evil.example`. Flag any response combining `Access-Control-Allow-Credentials: true` with a reflected untrusted `Access-Control-Allow-Origin`.
 
 ### Defensive Remediation
-- Construct sealed sessions exclusively from server-verified authentication results; bind `SameSite=Lax|Strict`, `HttpOnly`, `Secure`, and verify `Origin`/`Referer` on session-mutating routes.
-- Use an explicit, exact-match CORS origin allowlist (never regex suffix matches without anchoring, never reflect `null` with credentials).
+- Construct sealed sessions exclusively from server-verified authentication results; bind `SameSite=Lax|Strict`, `HttpOnly`, `Secure`, and verify `Origin`/`Referer` on session-mutating routes. See [`labs/06-session-cookie-integrity/`](../labs/06-session-cookie-integrity/).
+- Use an explicit, exact-match CORS origin allowlist (never regex suffix matches without anchoring, never reflect `null` with credentials). See [`labs/08-cors-allowlist-hardening/`](../labs/08-cors-allowlist-hardening/).
 
 ---
 
@@ -62,7 +62,7 @@ Disabling GraphQL introspection is good hygiene, **not** an access control.
 
 ### Defensive Remediation
 - Disable production source maps (`productionBrowserSourceMaps: false` in Next.js, `GENERATE_SOURCEMAP=false` in CRA, `sourcemap: false` in Vite) and purge CDN caches.
-- For server-side URL fetchers, enforce a strict egress proxy or DNS-pinning resolver that validates the resolved IP against deny-lists *after* DNS resolution and on *every* redirect hop.
+- For server-side URL fetchers, enforce a strict egress proxy or DNS-pinning resolver that validates the resolved IP against deny-lists *after* DNS resolution and on *every* redirect hop. See [`labs/07-ssrf-url-validator/`](../labs/07-ssrf-url-validator/).
 
 ---
 
@@ -72,4 +72,4 @@ Disabling GraphQL introspection is good hygiene, **not** an access control.
 - **Client-computed totals & discounts:** Verify that checkout/quote APIs recompute line-item prices, discounts, taxes, and fees strictly from server-side catalog records—never trusting `price`, `subtotal`, `discountAmount`, or `totalAmount` from the client.
 - **Quantity, negative value, and voucher edge cases:** Test negative/zero/fractional quantities, duplicate voucher stacking, and whether voucher quotas are decremented on *unpaid* client paths (griefing/inventory burn).
 - **Webhook signature & schema validation:** Verify cryptographic signature enforcement (HMAC-SHA256/SHA512 using `compare_digest`), replay/idempotency handling, and **JSON type safety** (sending non-string JSON types for signature or amount fields should yield `400`, never `500`). See [`labs/03-webhook-type-confusion-and-hmac/`](../labs/03-webhook-type-confusion-and-hmac/).
-- **Unbounded collection endpoints & verbose errors:** Check for `getAll` endpoints without pagination caps (CWE-770) and test malformed inputs (`%00` NUL bytes, wrong JSON types, invalid enums) to verify no raw SQL queries, stack traces, or framework internals leak.
+- **Unbounded collection endpoints & verbose errors:** Check for `getAll` endpoints without pagination caps (CWE-770) and test malformed inputs (`%00` NUL bytes, wrong JSON types, invalid enums) to verify no raw SQL queries, stack traces, or framework internals leak. See [`labs/09-pagination-caps-and-safe-rendering/`](../labs/09-pagination-caps-and-safe-rendering/).
